@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PrintMesh — Hyper-Local 3D Printing & Creator Marketplace</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              blue: '#2563EB',
+              orange: '#F97316',
+              slate: '#0F172A',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Subtle grid background for the interactive Bhopal map & 3D preview zones */
+    .map-grid-bg {
+      background-color: #0f172a;
+      background-image:
+        linear-gradient(to right, rgba(37, 99, 235, 0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(37, 99, 235, 0.14) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+    .blueprint-bg {
+      background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.85); opacity: 0.9; }
+      70% { transform: scale(1.75); opacity: 0; }
+      100% { transform: scale(1.75); opacity: 0; }
+    }
+    .pin-pulse::before {
+      content: '';
+      position: absolute;
+      inset: -6px;
+      border-radius: 9999px;
+      background: rgba(249, 115, 22, 0.45);
+      animation: pulseRing 2s infinite;
+      z-index: 0;
+    }
+    /* Custom scrollbar for clean presentation */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Toast Notification Banner (Replaces alert() for clean UX) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-40 shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3.5 gap-3">
+        <!-- Brand Logo -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3 cursor-pointer" onclick="switchTab('marketplace')">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-orange-500 flex items-center justify-center shadow-md shadow-blue-600/30">
+              <!-- Custom 3D Cube / Extruder SVG Icon -->
+              <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M12 2L2 7l10 5 10-5-10-5z" />
+                <path d="M2 17l10 5 10-5" />
+                <path d="M2 12l10 5 10-5" />
+              </svg>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-xl font-extrabold tracking-tight text-white">Print<span class="text-orange-500">Mesh</span></span>
+                <span class="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-600/20 text-blue-300 border border-blue-500/30">Live Demo</span>
+              </div>
+              <p class="text-xs text-slate-400">Hyper-Local 3D Printing &amp; Creator Network</p>
+            </div>
+          </div>
+
+          <!-- Location Badge (Mobile visible) -->
+          <div class="flex md:hidden items-center gap-1.5 text-xs bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-700 text-slate-300">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            Bhopal, MP
+          </div>
+        </div>
+
+        <!-- 4 Main Interactive Navigation Tabs -->
+        <nav class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0" aria-label="Primary Tabs">
+          <button id="tab-btn-marketplace" onclick="switchTab('marketplace')"
+            class="nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all flex items-center gap-2 bg-blue-600 text-white shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/></svg>
+            Design Marketplace
+          </button>
+
+          <button id="tab-btn-printers" onclick="switchTab('printers')"
+            class="nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all flex items-center gap-2 text-slate-300 hover:bg-slate-800 hover:text-white">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 21s-6-5.686-6-10a6 6 0 1112 0c0 4.314-6 10-6 10z"/><circle cx="12" cy="11" r="2.5"/></svg>
+            Nearby Printers
+            <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-orange-500/20 text-orange-300 border border-orange-500/30">4 Online</span>
+          </button>
+
+          <button id="tab-btn-custom" onclick="switchTab('custom')"
+            class="nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all flex items-center gap-2 text-slate-300 hover:bg-slate-800 hover:text-white">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+            Custom STL &amp; AI Check
+          </button>
+
+          <button id="tab-btn-tracker" onclick="switchTab('tracker')"
+            class="nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all flex items-center gap-2 text-slate-300 hover:bg-slate-800 hover:text-white">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+            Live Order Tracker
+            <span id="order-badge-count" class="px-1.5 py-0.5 text-[10px] rounded-full bg-emerald-500 text-slate-950 font-bold">1</span>
+          </button>
+        </nav>
+
+        <!-- Active Neighborhood Indicator (Desktop) -->
+        <div class="hidden lg:flex items-center gap-2 text-xs bg-slate-800/90 px-3 py-2 rounded-xl border border-slate-700 text-slate-300">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>Bhopal, MP • <strong>4 Printers</strong> &lt; 3 km</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 1: PUBLIC CREATOR DESIGN MARKETPLACE                             -->
+    <!-- ===================================================================== -->
+    <section id="view-marketplace" class="space-y-6">
+      <!-- Hero Banner -->
+      <div class="bg-slate-900 rounded-2xl p-6 sm:p-8 text-white relative overflow-hidden border border-slate-800 shadow-xl">
+        <div class="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-blue-600/20 blur-3xl pointer-events-none"></div>
+        <div class="absolute -bottom-20 right-32 w-64 h-64 rounded-full bg-orange-500/20 blur-3xl pointer-events-none"></div>
+        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+          <div class="max-w-2xl space-y-2.5">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/15 border border-orange-500/30 text-orange-300 text-xs font-semibold">
+              <span>⚡ Zero Long-Distance Shipping • Same-Day Neighborhood Pickup</span>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">
+              Creator 3D Marketplace, Printed Down the Street.
+            </h1>
+            <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+              Buy ready-to-print designs from independent 3D artists. Every order automatically splits revenue between the <strong class="text-white">3D Designer</strong> and your chosen <strong class="text-orange-400">Local Printer Host</strong>.
+            </p>
+          </div>
+          <div class="flex flex-wrap sm:flex-nowrap gap-3">
+            <button onclick="switchTab('custom')"
+              class="w-full sm:w-auto px-5 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-semibold text-sm shadow-lg shadow-orange-500/25 transition-all flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+              Upload Custom .STL
+            </button>
+            <button onclick="switchTab('printers')"
+              class="w-full sm:w-auto px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-sm border border-slate-700 transition-all flex items-center justify-center gap-2">
+              Explore Local Printers
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Search & Category Filter Bar -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <!-- Category Pills -->
+        <div class="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0" id="category-filters">
+          <button onclick="setCategoryFilter('All')" data-cat="All"
+            class="cat-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-blue-600 text-white transition-all whitespace-nowrap">
+            All Designs (6)
+          </button>
+          <button onclick="setCategoryFilter('Gadgets')" data-cat="Gadgets"
+            class="cat-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all whitespace-nowrap">
+            Gadgets
+          </button>
+          <button onclick="setCategoryFilter('Home')" data-cat="Home"
+            class="cat-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all whitespace-nowrap">
+            Home &amp; Desk
+          </button>
+          <button onclick="setCategoryFilter('Replacement Parts')" data-cat="Replacement Parts"
+            class="cat-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all whitespace-nowrap">
+            Replacement Parts
+          </button>
+        </div>
+
+        <!-- Search Input -->
+        <div class="relative w-full sm:w-72">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+          </svg>
+          <input id="marketplace-search" type="text" oninput="renderMarketplace()" placeholder="Search designs or creators..."
+            class="w-full pl-10 pr-4 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent bg-slate-50" />
+        </div>
+      </div>
+
+      <!-- Marketplace Grid -->
+      <div id="marketplace-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 2: NEARBY PRINTERS (INTERACTIVE BHOPAL MAP & HOSTS)              -->
+    <!-- ===================================================================== -->
+    <section id="view-printers" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h2 class="text-2xl font-extrabold text-slate-900">Nearby Verified 3D Printer Hosts</h2>
+          <p class="text-sm text-slate-600">Click any pin on the local Bhopal map or choose a maker card to route your next print job.</p>
+        </div>
+        <div class="text-xs font-medium text-slate-600 bg-white px-3.5 py-2 rounded-xl border border-slate-200 shadow-sm">
+          Currently Selected Host: <span id="selected-host-banner" class="font-bold text-blue-600">Arjun M. (0.8 km)</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left 7 Cols: Interactive Simulated Neighborhood Map -->
+        <div class="lg:col-span-7 bg-slate-900 rounded-2xl border border-slate-800 shadow-xl overflow-hidden flex flex-col">
+          <div class="px-5 py-3.5 bg-slate-950/60 border-b border-slate-800 flex items-center justify-between">
+            <div class="flex items-center gap-2 text-xs font-semibold text-slate-300">
+              <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
+              <span>Google Maps Platform • Live Neighborhood Mesh (MP Nagar / Arera Colony, Bhopal)</span>
+            </div>
+            <span class="text-[11px] font-mono text-slate-400">Radius: 3.0 km</span>
+          </div>
+
+          <!-- Interactive Radar/Street Map Canvas -->
+          <div class="relative h-[420px] sm:h-[480px] map-grid-bg overflow-hidden select-none">
+            <!-- Decorative stylized roads & Upper Lake water feature SVG -->
+            <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 600 480" preserveAspectRatio="none">
+              <!-- Stylized Lake / Park Zone -->
+              <path d="M0,340 Q110,310 160,390 T240,480 L0,480 Z" fill="rgba(37, 99, 235, 0.16)" stroke="rgba(59, 130, 246, 0.35)" stroke-width="1.5"/>
+              <text x="24" y="435" fill="rgba(147, 197, 253, 0.55)" font-size="11" font-family="Inter" font-weight="600">Upper Lake Belt</text>
+              <!-- Main Arteries -->
+              <path d="M-20,120 L620,260" stroke="rgba(148, 163, 184, 0.22)" stroke-width="6"/>
+              <path d="M180,-10 L340,490" stroke="rgba(148, 163, 184, 0.22)" stroke-width="6"/>
+              <path d="M80,460 L530,40" stroke="rgba(148, 163, 184, 0.14)" stroke-width="4" stroke-dasharray="8 6"/>
+              <!-- Distance Rings around User -->
+              <circle cx="300" cy="240" r="95" fill="none" stroke="rgba(37, 99, 235, 0.25)" stroke-dasharray="4 4"/>
+              <circle cx="300" cy="240" r="185" fill="none" stroke="rgba(37, 99, 235, 0.18)" stroke-dasharray="4 4"/>
+            </svg>
+
+            <!-- User "You Are Here" Pin at Center -->
+            <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 flex flex-col items-center">
+              <div class="w-5 h-5 rounded-full bg-blue-500 border-2 border-white shadow-lg shadow-blue-500/50"></div>
+              <span class="mt-1.5 px-2.5 py-0.5 rounded-full bg-slate-950/90 text-white text-[11px] font-semibold border border-slate-700 shadow">
+                You (Pickup Origin)
+              </span>
+            </div>
+
+            <!-- Interactive Host Pins Container (Injected via JS) -->
+            <div id="map-pins-container" class="absolute inset-0"></div>
+
+            <!-- Selected Host Quick Floating Card on Map Bottom -->
+            <div id="map-active-overlay" class="absolute bottom-4 left-4 right-4 bg-slate-950/90 backdrop-blur-md border border-slate-700/80 rounded-xl p-4 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xl">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Right 5 Cols: Synchronized Host List -->
+        <div id="hosts-list-container" class="lg:col-span-5 space-y-3.5 max-h-[545px] overflow-y-auto pr-1">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 3: CUSTOM STL UPLOAD, AI PRINTABILITY CHECK & CONFIGURATOR       -->
+    <!-- ===================================================================== -->
+    <section id="view-custom" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="text-2xl font-extrabold text-slate-900">AI Printability Check &amp; Instant Local Quote</h2>
+          <p class="text-sm text-slate-600">Upload a custom <code class="font-mono text-xs bg-slate-200 px-1.5 py-0.5 rounded">.STL</code> mesh or configure a marketplace design for local printing.</p>
+        </div>
+        <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 border border-blue-200">
+          ✨ Powered by Gemini Mesh Analysis
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left 6 Cols: File Upload / Preset Selector + AI Diagnostics -->
+        <div class="lg:col-span-6 space-y-5">
+          <!-- Upload Dropzone Card -->
+          <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-slate-900">1. Select Design or Upload .STL</h3>
+              <span id="active-model-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-orange-100 text-orange-700">Marketplace Item</span>
+            </div>
+
+            <!-- Interactive File Upload Box -->
+            <label for="stl-file-input"
+              class="block border-2 border-dashed border-slate-300 hover:border-blue-600 bg-slate-50 hover:bg-blue-50/40 rounded-2xl p-6 text-center cursor-pointer transition-all group">
+              <input id="stl-file-input" type="file" accept=".stl,.obj,.3mf" class="hidden" onchange="handleFileUpload(event)" />
+              <div class="w-12 h-12 mx-auto rounded-xl bg-blue-100 text-blue-600 group-hover:bg-blue-600 group-hover:text-white flex items-center justify-center transition-colors mb-3">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+              </div>
+              <p class="text-sm font-bold text-slate-800">Click to upload your <span class="text-blue-600">.STL</span> or <span class="text-blue-600">.OBJ</span> file</p>
+              <p class="text-xs text-slate-500 mt-1">Instant mesh manifold check, wall thickness &amp; gram estimation</p>
+            </label>
+
+            <!-- Quick Sample STL Presets -->
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Or Test With Sample Custom STL Presets:</p>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <button onclick="selectCustomPreset('drone')"
+                  class="p-3 rounded-xl border border-slate-200 hover:border-blue-600 bg-white hover:bg-blue-50/40 text-left transition-all">
+                  <div class="text-xs font-bold text-slate-900">Custom Drone Mount</div>
+                  <div class="text-[11px] text-slate-500 font-mono mt-0.5">42g • PETG Rec.</div>
+                </button>
+                <button onclick="selectCustomPreset('hinge')"
+                  class="p-3 rounded-xl border border-slate-200 hover:border-blue-600 bg-white hover:bg-blue-50/40 text-left transition-all">
+                  <div class="text-xs font-bold text-slate-900">Broken Hinge Clip</div>
+                  <div class="text-[11px] text-slate-500 font-mono mt-0.5">14g • Tough PLA</div>
+                </button>
+                <button onclick="selectCustomPreset('raspi')"
+                  class="p-3 rounded-xl border border-slate-200 hover:border-blue-600 bg-white hover:bg-blue-50/40 text-left transition-all">
+                  <div class="text-xs font-bold text-slate-900">Raspberry Pi 5 Case</div>
+                  <div class="text-[11px] text-slate-500 font-mono mt-0.5">68g • ABS / PETG</div>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3D Preview & AI Printability Result Box -->
+          <div class="bg-slate-900 rounded-2xl p-6 text-white border border-slate-800 shadow-xl space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <span class="text-[11px] font-mono uppercase tracking-wider text-blue-400">Active Mesh Loaded</span>
+                <h3 id="config-model-title" class="text-lg font-extrabold text-white">Modular Headphone Stand</h3>
+                <p id="config-model-subtitle" class="text-xs text-slate-400">By Creator @RohanDesigns • Verified Manifold Mesh</p>
+              </div>
+              <button id="run-ai-btn" onclick="runAiPrintCheck()"
+                class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-lg shadow-blue-600/30 transition-all flex items-center justify-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+                Run AI Printability Check
+              </button>
+            </div>
+
+            <!-- Simulated 3D Viewport + Diagnostics -->
+            <div class="blueprint-bg rounded-xl p-4 border border-slate-700/80 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+              <div id="config-svg-preview" class="sm:col-span-5 flex items-center justify-center h-36 bg-slate-950/60 rounded-xl border border-slate-800 p-3">
+                <!-- Dynamic SVG preview -->
+              </div>
+
+              <!-- AI Diagnostic Metrics -->
+              <div id="ai-diagnostics-panel" class="sm:col-span-7 space-y-2.5">
+                <div class="flex items-center justify-between bg-emerald-500/15 border border-emerald-500/30 px-3 py-2 rounded-lg">
+                  <span class="text-xs font-semibold text-emerald-300">Overhang &amp; Wall Check</span>
+                  <span id="ai-status-pill" class="text-xs font-bold text-emerald-400">✓ PASSED (0.8mm min)</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                  <div class="bg-slate-800/80 p-2.5 rounded-lg border border-slate-700">
+                    <div class="text-slate-400 text-[11px]">Est. Filament Weight</div>
+                    <div id="ai-weight-val" class="font-mono font-bold text-white text-sm mt-0.5">54 g</div>
+                  </div>
+                  <div class="bg-slate-800/80 p-2.5 rounded-lg border border-slate-700">
+                    <div class="text-slate-400 text-[11px]">Est. Print Duration</div>
+                    <div id="ai-time-val" class="font-mono font-bold text-white text-sm mt-0.5">2h 15m</div>
+                  </div>
+                </div>
+                <p id="ai-tip-text" class="text-[11px] text-slate-300 leading-relaxed">
+                  💡 <strong>AI Tip:</strong> Optimal layer height 0.20mm with 20% gyroid infill. Zero support structures needed.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right 6 Cols: Material/Color, Host Selection & 3-Way Payout Split -->
+        <div class="lg:col-span-6">
+          <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-5">
+            <h3 class="font-bold text-slate-900">2. Customize Print &amp; Select Local Host</h3>
+
+            <!-- Material Selector -->
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Filament Material</label>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="material-selector">
+                <button onclick="setMaterial('PLA')" data-mat="PLA"
+                  class="mat-btn py-2.5 px-3 rounded-xl border-2 border-blue-600 bg-blue-50 text-blue-700 font-bold text-xs transition-all">
+                  PLA+ (Standard)
+                </button>
+                <button onclick="setMaterial('PETG')" data-mat="PETG"
+                  class="mat-btn py-2.5 px-3 rounded-xl border border-slate-200 hover:border-slate-300 text-slate-700 font-semibold text-xs transition-all">
+                  PETG (Durable)
+                </button>
+                <button onclick="setMaterial('ABS')" data-mat="ABS"
+                  class="mat-btn py-2.5 px-3 rounded-xl border border-slate-200 hover:border-slate-300 text-slate-700 font-semibold text-xs transition-all">
+                  ABS (Heat Res.)
+                </button>
+                <button onclick="setMaterial('Resin')" data-mat="Resin"
+                  class="mat-btn py-2.5 px-3 rounded-xl border border-slate-200 hover:border-slate-300 text-slate-700 font-semibold text-xs transition-all">
+                  Resin (Ultra HD)
+                </button>
+              </div>
+            </div>
+
+            <!-- Filament Color Swatches -->
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+                Filament Color: <span id="selected-color-name" class="text-slate-900 font-bold">Matte Carbon Black</span>
+              </label>
+              <div class="flex flex-wrap items-center gap-3">
+                <button onclick="setColor('Matte Carbon Black', '#1E293B')" class="color-swatch w-8 h-8 rounded-full bg-slate-800 ring-2 ring-offset-2 ring-blue-600 transition-all" title="Matte Carbon Black"></button>
+                <button onclick="setColor('Electric Blue', '#2563EB')" class="color-swatch w-8 h-8 rounded-full bg-blue-600 hover:scale-110 transition-all" title="Electric Blue"></button>
+                <button onclick="setColor('Safety Orange', '#F97316')" class="color-swatch w-8 h-8 rounded-full bg-orange-500 hover:scale-110 transition-all" title="Safety Orange"></button>
+                <button onclick="setColor('Arctic White', '#F8FAFC')" class="color-swatch w-8 h-8 rounded-full bg-slate-100 border border-slate-300 hover:scale-110 transition-all" title="Arctic White"></button>
+                <button onclick="setColor('Emerald Green', '#10B981')" class="color-swatch w-8 h-8 rounded-full bg-emerald-500 hover:scale-110 transition-all" title="Emerald Green"></button>
+              </div>
+            </div>
+
+            <!-- Nearby Host Dropdown + Fulfillment Toggle -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="config-host-select" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Local Printer Host</label>
+                <select id="config-host-select" onchange="onConfigHostChange(this.value)"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600">
+                  <!-- Populated via JS -->
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Fulfillment Method</label>
+                <div class="grid grid-cols-2 gap-2">
+                  <button id="fulfill-pickup" onclick="setFulfillment('pickup')"
+                    class="py-2.5 px-2 rounded-xl border-2 border-blue-600 bg-blue-50 text-blue-700 text-xs font-bold">
+                    Pickup (₹0)
+                  </button>
+                  <button id="fulfill-delivery" onclick="setFulfillment('delivery')"
+                    class="py-2.5 px-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-semibold">
+                    Courier (₹45)
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Transparent 3-Way Cost Split Breakdown -->
+            <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Automated 3-Way Payment Split</span>
+                <span class="text-[11px] font-medium text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Instant Escrow Split</span>
+              </div>
+
+              <div class="space-y-1.5 text-sm">
+                <div class="flex justify-between text-slate-600">
+                  <span>3D Creator Royalty (<span id="split-creator-name">@RohanDesigns</span>)</span>
+                  <span id="price-royalty" class="font-mono font-semibold text-slate-900">₹80</span>
+                </div>
+                <div class="flex justify-between text-slate-600">
+                  <span>Local Print Fee (<span id="split-host-name">Arjun M.</span> • <span id="split-grams">54g</span>)</span>
+                  <span id="price-print" class="font-mono font-semibold text-slate-900">₹162</span>
+                </div>
+                <div class="flex justify-between text-slate-600">
+                  <span>Neighborhood Pickup / Delivery</span>
+                  <span id="price-delivery" class="font-mono font-semibold text-slate-900">₹0</span>
+                </div>
+                <div class="border-t border-slate-200 pt-2 mt-2 flex justify-between items-center">
+                  <span class="font-bold text-slate-900">Total Order Price</span>
+                  <span id="price-total" class="text-xl font-extrabold font-mono text-blue-600">₹242</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Primary CTA Button -->
+            <button onclick="placeLocalOrder()"
+              class="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-bold text-sm sm:text-base shadow-lg shadow-blue-600/25 transition-all flex items-center justify-center gap-2">
+              <span>Place Local Print Order</span>
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 4: LIVE ORDER TRACKER (INTERACTIVE LIFECYCLE SIMULATOR)          -->
+    <!-- ===================================================================== -->
+    <section id="view-tracker" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-2xl font-extrabold text-slate-900">Live Neighborhood Print Tracker</h2>
+          <p class="text-sm text-slate-600">Real-time Firestore milestone sync from encrypted file streaming to local pickup.</p>
+        </div>
+        <button onclick="switchTab('marketplace')"
+          class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-all self-start sm:self-auto">
+          + Order Another Print
+        </button>
+      </div>
+
+      <div id="orders-tracker-list" class="space-y-5">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Compact Hackathon Footer -->
+  <footer class="bg-white border-t border-slate-200 py-5 mt-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+      <div class="flex items-center gap-2">
+        <span class="font-bold text-slate-800">PrintMesh</span>
+        <span>• Hyper-Local 3D Printing Network &amp; Creator Marketplace</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="px-2 py-0.5 rounded bg-slate-100 font-medium text-slate-600">Firebase Firestore</span>
+        <span class="px-2 py-0.5 rounded bg-slate-100 font-medium text-slate-600">Google Maps Platform</span>
+        <span class="px-2 py-0.5 rounded bg-slate-100 font-medium text-slate-600">Gemini AI Mesh Check</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ======================================================================= -->
+  <!-- APPLICATION STATE & INTERACTIVE LOGIC                                   -->
+  <!-- ======================================================================= -->
+  <script>
+    // 1. Creator Marketplace Designs Data (6 Detailed Models with Custom SVG 3D Art)
+    const DESIGNS = [
+      {
+        id: 'd1',
+        title: 'Modular Headphone Stand',
+        category: 'Gadgets',
+        creator: '@RohanDesigns',
+        rating: 4.9,
+        reviews: 128,
+        royalty: 80,
+        grams: 54,
+        printTime: '2h 15m',
+        recommendedMat: 'PLA',
+        accent: '#2563EB',
+        svg: `<svg viewBox="0 0 120 120" class="w-28 h-28 drop-shadow-md">
+                <polygon points="30,98 90,98 82,88 38,88" fill="#1e293b"/>
+                <rect x="56" y="34" width="8" height="54" rx="3" fill="#2563eb"/>
+                <path d="M34,36 Q60,18 86,36 L82,44 Q60,28 38,44 Z" fill="#f97316"/>
+                <circle cx="60" cy="34" r="5" fill="#93c5fd"/>
+              </svg>`
+      },
+      {
+        id: 'd2',
+        title: 'Ergonomic Phone Dock',
+        category: 'Gadgets',
+        creator: '@Ananya3D',
+        rating: 4.8,
+        reviews: 94,
+        royalty: 65,
+        grams: 40,
+        printTime: '1h 40m',
+        recommendedMat: 'PLA',
+        accent: '#F97316',
+        svg: `<svg viewBox="0 0 120 120" class="w-28 h-28 drop-shadow-md">
+                <polygon points="26,95 94,95 86,82 34,82" fill="#334155"/>
+                <polygon points="44,82 68,26 78,30 56,82" fill="#2563eb"/>
+                <polygon points="34,82 54,68 58,76 38,86" fill="#f97316"/>
+                <line x1="52" y1="62" x2="66" y2="36" stroke="#bfdbfe" stroke-width="2" stroke-dasharray="3 3"/>
+              </svg>`
+      },
+      {
+        id: 'd3',
+        title: 'Artisan Mechanical Keycap',
+        category: 'Gadgets',
+        creator: '@KeyForgeIN',
+        rating: 5.0,
+        reviews: 215,
+        royalty: 50,
+        grams: 12,
+        printTime: '0h 45m',
+        recommendedMat: 'Resin',
+        accent: '#2563EB',
+        svg: `<svg viewBox="0 0 120 120" class="w-28 h-28 drop-shadow-md">
+                <polygon points="28,86 92,86 80,44 40,44" fill="#1e293b" stroke="#3b82f6" stroke-width="2"/>
+                <polygon points="40,44 80,44 74,34 46,34" fill="#2563eb"/>
+                <polygon points="50,34 60,20 70,34" fill="#f97316"/>
+                <circle cx="60" cy="64" r="8" fill="none" stroke="#60a5fa" stroke-width="2"/>
+              </svg>`
+      },
+      {
+        id: 'd4',
+        title: 'Under-Desk Cable Organizer',
+        category: 'Home',
+        creator: '@StudioBhopal',
+        rating: 4.7,
+        reviews: 76,
+        royalty: 60,
+        grams: 48,
+        printTime: '1h 55m',
+        recommendedMat: 'PETG',
+        accent: '#10B981',
+        svg: `<svg viewBox="0 0 120 120" class="w-28 h-28 drop-shadow-md">
+                <rect x="22" y="42" width="76" height="12" rx="4" fill="#1e293b"/>
+                <path d="M30,54 v22 a8,8 0 0 0 16,0 v-22" fill="none" stroke="#2563eb" stroke-width="6"/>
+                <path d="M52,54 v22 a8,8 0 0 0 16,0 v-22" fill="none" stroke="#f97316" stroke-width="6"/>
+                <path d="M74,54 v22 a8,8 0 0 0 16,0 v-22" fill="none" stroke="#2563eb" stroke-width="6"/>
+              </svg>`
+      },
+      {
+        id: 'd5',
+        title: 'Heavy-Duty Wall Bracket',
+        category: 'Replacement Parts',
+        creator: '@MechFixer',
+        rating: 4.9,
+        reviews: 162,
+        royalty: 55,
+        grams: 62,
+        printTime: '2h 30m',
+        recommendedMat: 'PETG',
+        accent: '#F97316',
+        svg: `<svg viewBox="0 0 120 120" class="w-28 h-28 drop-shadow-md">
+                <rect x="30" y="24" width="14" height="72" rx="3" fill="#1e293b"/>
+                <rect x="30" y="24" width="64" height="14" rx="3" fill="#2563eb"/>
+                <polygon points="44,38 78,38 44,74" fill="#f97316" opacity="0.9"/>
+                <circle cx="37" cy="52" r="2.5" fill="#fff"/>
+                <circle cx="37" cy="82" r="2.5" fill="#fff"/>
+              </svg>`
+      },
+      {
+        id: 'd6',
+        title: 'Voronoi Geometric Planter',
+        category: 'Home',
+        creator: '@PolyCraft',
+        rating: 4.9,
+        reviews: 189,
+        royalty: 90,
+        grams: 75,
+        printTime: '3h 10m',
+        recommendedMat: 'PLA',
+        accent: '#2563EB',
+        svg: `<svg viewBox="0 0 120 120" class="w-28 h-28 drop-shadow-md">
+                <polygon points="34,46 86,46 76,96 44,96" fill="#2563eb"/>
+                <polygon points="34,46 60,64 44,96" fill="#1d4ed8"/>
+                <polygon points="86,46 60,64 76,96" fill="#3b82f6"/>
+                <path d="M60,46 C52,32 42,30 44,22 C54,24 58,34 60,46 Z" fill="#10b981"/>
+                <path d="M60,46 C68,30 78,28 76,20 C66,22 62,34 60,46 Z" fill="#34d399"/>
+              </svg>`
+      }
+    ];
+
+    // 2. Nearby Verified 3D Printer Hosts in Bhopal
+    const HOSTS = [
+      {
+        id: 'h1',
+        name: 'Arjun M.',
+        area: 'MP Nagar Zone II',
+        distance: '0.8 km',
+        printer: 'Bambu Lab P1S (AMS)',
+        materials: ['PLA', 'PETG', 'ABS'],
+        rating: 4.98,
+        jobs: 142,
+        ratePerGram: 3.0,
+        turnaround: '~3 hrs',
+        pinX: '42%',
+        pinY: '38%',
+        badge: 'Fastest Nearby'
+      },
+      {
+        id: 'h2',
+        name: 'Priya S.',
+        area: 'Arera Colony E-4',
+        distance: '1.2 km',
+        printer: 'Prusa MK4 Input Shaper',
+        materials: ['PLA', 'PETG'],
+        rating: 4.95,
+        jobs: 98,
+        ratePerGram: 3.2,
+        turnaround: '~4 hrs',
+        pinX: '64%',
+        pinY: '31%',
+        badge: 'Top Rated'
+      },
+      {
+        id: 'h3',
+        name: 'Rohan K.',
+        area: 'New Market / TT Nagar',
+        distance: '1.9 km',
+        printer: 'Creality K1 Max',
+        materials: ['PLA', 'PETG', 'ABS'],
+        rating: 4.89,
+        jobs: 76,
+        ratePerGram: 2.8,
+        turnaround: '~5 hrs',
+        pinX: '28%',
+        pinY: '62%',
+        badge: 'Best Value'
+      },
+      {
+        id: 'h4',
+        name: 'Devansh T.',
+        area: 'Kolar Road',
+        distance: '2.5 km',
+        printer: 'Elegoo Mars 4 Ultra (8K)',
+        materials: ['Resin', 'PLA'],
+        rating: 4.96,
+        jobs: 115,
+        ratePerGram: 4.2,
+        turnaround: '~4 hrs',
+        pinX: '72%',
+        pinY: '68%',
+        badge: '8K Resin Pro'
+      }
+    ];
+
+    // 3. Custom STL Presets
+    const CUSTOM_PRESETS = {
+      drone: {
+        title: 'Custom FPV Drone GoPro Mount',
+        creator: 'Custom Upload (.STL)',
+        isCustom: true,
+        royalty: 0,
+        grams: 42,
+        printTime: '1h 50m',
+        recommendedMat: 'PETG',
+        tip: 'PETG or TPU recommended for impact resistance on drone frames. 35% infill auto-applied.'
+      },
+      hinge: {
+        title: 'Replacement Wardrobe Hinge Clip',
+        creator: 'Custom Upload (.STL)',
+        isCustom: true,
+        royalty: 0,
+        grams: 14,
+        printTime: '0h 40m',
+        recommendedMat: 'PLA',
+        tip: 'Oriented horizontally for maximum layer-line shear strength across the clip arms.'
+      },
+      raspi: {
+        title: 'Raspberry Pi 5 Vented Enclosure',
+        creator: 'Custom Upload (.STL)',
+        isCustom: true,
+        royalty: 0,
+        grams: 68,
+        printTime: '2h 45m',
+        recommendedMat: 'ABS',
+        tip: 'Snap-fit tolerances verified at 0.25mm clearance. Hex vents pass bridging check.'
+      }
+    };
+
+    // 4. Global Reactive State
+    let state = {
+      activeTab: 'marketplace',
+      categoryFilter: 'All',
+      selectedHostId: 'h1',
+      config: {
+        title: DESIGNS[0].title,
+        creator: DESIGNS[0].creator,
+        isCustom: false,
+        royalty: DESIGNS[0].royalty,
+        grams: DESIGNS[0].grams,
+        printTime: DESIGNS[0].printTime,
+        material: 'PLA',
+        colorName: 'Matte Carbon Black',
+        colorHex: '#1E293B',
+        fulfillment: 'pickup',
+        svg: DESIGNS[0].svg,
+        tip: 'Optimal layer height 0.20mm with 20% gyroid infill. Zero support structures needed.'
+      },
+      orders: [
+        {
+          id: 'PM-8492',
+          title: 'Modular Headphone Stand',
+          creator: '@RohanDesigns',
+          hostName: 'Arjun M.',
+          hostDistance: '0.8 km',
+          material: 'PLA',
+          colorName: 'Electric Blue',
+          total: 242,
+          royalty: 80,
+          printFee: 162,
+          stageIndex: 2, // 0: Confirmed, 1: File Sent, 2: Printing (68%), 3: Ready for Pickup
+          placedAt: 'Today, 8:55 PM'
+        }
+      ]
+    };
+
+    const ORDER_STAGES = [
+      { label: 'Order Confirmed', desc: 'Escrow split locked (Creator + Local Host)' },
+      { label: 'File Sent to Printer', desc: 'Encrypted sliced G-code streamed to host printer' },
+      { label: 'Printing (68%)', desc: 'Layer 142/210 • Nozzle 215°C • Bed 60°C' },
+      { label: 'Ready for Pickup', desc: 'Quality check photo verified • Ready at host location' }
+    ];
+
+    // =====================================================================
+    // NAVIGATION & TOAST HELPERS
+    // =====================================================================
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      const views = ['marketplace', 'printers', 'custom', 'tracker'];
+      views.forEach(v => {
+        document.getElementById(`view-${v}`).classList.toggle('hidden', v !== tabName);
+        const btn = document.getElementById(`tab-btn-${v}`);
+        if (v === tabName) {
+          btn.className = 'nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all flex items-center gap-2 bg-blue-600 text-white shadow-sm';
+        } else {
+          btn.className = 'nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all flex items-center gap-2 text-slate-300 hover:bg-slate-800 hover:text-white';
+        }
+      });
+
+      if (tabName === 'printers') renderPrintersView();
+      if (tabName === 'custom') renderConfigurator();
+      if (tabName === 'tracker') renderOrdersTracker();
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bg = type === 'success' ? 'bg-slate-900 border-emerald-500/50 text-white' : 'bg-slate-900 border-blue-500/50 text-white';
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-2xl text-xs sm:text-sm font-semibold flex items-center gap-2.5 transition-all transform translate-y-2 opacity-0 ${bg}`;
+      toast.innerHTML = `<span class="w-2 h-2 rounded-full ${type === 'success' ? 'bg-emerald-400' : 'bg-blue-400'}"></span><span>${message}</span>`;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    // =====================================================================
+    // VIEW 1: MARKETPLACE RENDERING & ACTIONS
+    // =====================================================================
+    function setCategoryFilter(cat) {
+      state.categoryFilter = cat;
+      document.querySelectorAll('.cat-btn').forEach(btn => {
+        const active = btn.dataset.cat === cat;
+        btn.className = active
+          ? 'cat-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-blue-600 text-white transition-all whitespace-nowrap'
+          : 'cat-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all whitespace-nowrap';
+      });
+      renderMarketplace();
+    }
+
+    function renderMarketplace() {
+      const query = document.getElementById('marketplace-search').value.toLowerCase().trim();
+      const grid = document.getElementById('marketplace-grid');
+
+      const filtered = DESIGNS.filter(item => {
+        const matchesCat = state.categoryFilter === 'All' || item.category === state.categoryFilter;
+        const matchesQuery = item.title.toLowerCase().includes(query) || item.creator.toLowerCase().includes(query);
+        return matchesCat && matchesQuery;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-white rounded-2xl p-10 text-center border border-slate-200">
+            <p class="text-slate-500 font-medium">No 3D designs matched your search. Try another keyword or category.</p>
+          </div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(item => {
+        const estLocalPrint = Math.round(item.grams * 3.0);
+        const estTotal = item.royalty + estLocalPrint;
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-xl hover:-translate-y-0.5 transition-all overflow-hidden flex flex-col">
+            <!-- 3D Model Preview Header -->
+            <div class="blueprint-bg h-44 relative flex items-center justify-center p-4">
+              <span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-slate-950/75 text-slate-200 text-[11px] font-semibold border border-slate-700/80">
+                ${item.category}
+              </span>
+              <span class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-blue-600/20 text-blue-300 text-[11px] font-mono font-semibold border border-blue-500/30">
+                ${item.grams}g • ${item.recommendedMat}
+              </span>
+              ${item.svg}
+            </div>
+
+            <!-- Card Content -->
+            <div class="p-5 flex-1 flex flex-col justify-between space-y-4">
+              <div>
+                <div class="flex items-start justify-between gap-2">
+                  <h3 class="font-bold text-slate-900 text-base leading-snug">${item.title}</h3>
+                  <div class="flex items-center gap-1 text-xs font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 shrink-0">
+                    ★ ${item.rating}
+                  </div>
+                </div>
+                <p class="text-xs text-slate-500 mt-1">Designed by <span class="font-semibold text-slate-700">${item.creator}</span> (${item.reviews} prints)</p>
+              </div>
+
+              <!-- Price Split Preview -->
+              <div class="bg-slate-50 rounded-xl p-3 border border-slate-100 flex items-center justify-between text-xs">
+                <div>
+                  <span class="text-slate-400 block">Creator Royalty</span>
+                  <span class="font-mono font-bold text-slate-800">₹${item.royalty}</span>
+                </div>
+                <div class="h-6 w-px bg-slate-200"></div>
+                <div>
+                  <span class="text-slate-400 block">Est. Local Print</span>
+                  <span class="font-mono font-bold text-slate-800">~₹${estLocalPrint}</span>
+                </div>
+                <div class="h-6 w-px bg-slate-200"></div>
+                <div class="text-right">
+                  <span class="text-slate-400 block">Est. Total</span>
+                  <span class="font-mono font-extrabold text-blue-600 text-sm">₹${estTotal}</span>
+                </div>
+              </div>
+
+              <button onclick="openDesignInConfigurator('${item.id}')"
+                class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition-colors flex items-center justify-center gap-2 shadow-sm">
+                <span>Order Local Print</span>
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openDesignInConfigurator(designId) {
+      const item = DESIGNS.find(d => d.id === designId);
+      if (!item) return;
+
+      state.config = {
+        ...state.config,
+        title: item.title,
+        creator: item.creator,
+        isCustom: false,
+        royalty: item.royalty,
+        grams: item.grams,
+        printTime: item.printTime,
+        material: item.recommendedMat,
+        svg: item.svg,
+        tip: `Creator-verified manifold mesh. Recommended material: ${item.recommendedMat} at 0.20mm layer height.`
+      };
+
+      switchTab('custom');
+      showToast(`Loaded "${item.title}" into Local Print Configurator`, 'info');
+    }
+
+    // =====================================================================
+    // VIEW 2: NEARBY PRINTERS MAP & HOST SELECTION
+    // =====================================================================
+    function selectHost(hostId, notify = true) {
+      state.selectedHostId = hostId;
+      const host = HOSTS.find(h => h.id === hostId);
+      document.getElementById('selected-host-banner').textContent = `${host.name} (${host.distance})`;
+      renderPrintersView();
+      if (notify) {
+        showToast(`Selected ${host.name} (${host.printer}) as your local printer host`, 'success');
+      }
+    }
+
+    function renderPrintersView() {
+      const pinsContainer = document.getElementById('map-pins-container');
+      const listContainer = document.getElementById('hosts-list-container');
+      const overlay = document.getElementById('map-active-overlay');
+      const selectedHost = HOSTS.find(h => h.id === state.selectedHostId) || HOSTS[0];
+
+      // Render Interactive Pins on Map
+      pinsContainer.innerHTML = HOSTS.map(host => {
+        const isSelected = host.id === state.selectedHostId;
+        return `
+          <button onclick="selectHost('${host.id}')"
+            style="left: ${host.pinX}; top: ${host.pinY};"
+            class="absolute -translate-x-1/2 -translate-y-1/2 z-20 group focus:outline-none">
+            <div class="relative flex flex-col items-center">
+              <div class="${isSelected ? 'pin-pulse bg-orange-500 scale-110 ring-4 ring-orange-500/30' : 'bg-emerald-500 hover:bg-orange-500'} relative z-10 w-10 h-10 rounded-full text-white flex items-center justify-center shadow-xl border-2 border-white transition-all">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>
+                </svg>
+              </div>
+              <span class="mt-1 px-2 py-0.5 rounded-md text-[11px] font-mono font-bold shadow-md ${isSelected ? 'bg-orange-500 text-white' : 'bg-slate-900/95 text-emerald-300 border border-slate-700'}">
+                ${host.distance}
+              </span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      // Render Bottom Overlay Card inside Map
+      overlay.innerHTML = `
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-base text-white">${selectedHost.name}</span>
+            <span class="text-xs px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-300 border border-orange-500/30 font-semibold">${selectedHost.distance} away</span>
+            <span class="text-xs text-amber-400 font-bold">★ ${selectedHost.rating}</span>
+          </div>
+          <p class="text-xs text-slate-300">${selectedHost.printer} • ${selectedHost.area} • Turnaround: <strong>${selectedHost.turnaround}</strong></p>
+        </div>
+        <button onclick="switchTab('custom')"
+          class="px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold whitespace-nowrap shadow-lg transition-all">
+          Print With ${selectedHost.name.split(' ')[0]} →
+        </button>
+      `;
+
+      // Render Synchronized Host Cards
+      listContainer.innerHTML = HOSTS.map(host => {
+        const isSelected = host.id === state.selectedHostId;
+        return `
+          <div onclick="selectHost('${host.id}', false)"
+            class="cursor-pointer rounded-2xl p-4 border-2 transition-all bg-white ${isSelected ? 'border-orange-500 shadow-md ring-2 ring-orange-500/15' : 'border-slate-200 hover:border-blue-400'}">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h3 class="font-bold text-slate-900">${host.name}</h3>
+                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">${host.badge}</span>
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5">${host.area} • <strong class="text-slate-700">${host.distance}</strong></p>
+              </div>
+              <div class="text-right">
+                <div class="text-xs font-bold text-amber-600">★ ${host.rating}</div>
+                <div class="text-[11px] text-slate-400">${host.jobs} prints</div>
+              </div>
+            </div>
+
+            <div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="text-xs font-semibold text-slate-800">${host.printer}</div>
+                <div class="flex items-center gap-1.5 mt-1">
+                  ${host.materials.map(m => `<span class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700">${m}</span>`).join('')}
+                </div>
+              </div>
+              <button onclick="event.stopPropagation(); selectHost('${host.id}'); switchTab('custom');"
+                class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${isSelected ? 'bg-orange-500 text-white' : 'bg-slate-900 hover:bg-blue-600 text-white'}">
+                ${isSelected ? '✓ Selected Host' : 'Select Host'}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =====================================================================
+    // VIEW 3: CUSTOM STL UPLOAD, AI CHECK & 3-WAY COST CALCULATOR
+    // =====================================================================
+    function handleFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      // Generate realistic deterministic metrics from uploaded file size
+      const sizeKb = Math.max(12, Math.round(file.size / 1024));
+      const estGrams = Math.min(180, Math.max(18, (sizeKb % 85) + 22));
+      const mins = estGrams * 2.5;
+      const hrs = Math.floor(mins / 60);
+      const remMins = Math.round(mins % 60);
+
+      state.config = {
+        ...state.config,
+        title: file.name,
+        creator: 'Your Custom STL Upload',
+        isCustom: true,
+        royalty: 0,
+        grams: estGrams,
+        printTime: `${hrs}h ${remMins}m`,
+        svg: `<svg viewBox="0 0 120 120" class="w-28 h-28">
+                <polygon points="60,18 98,40 98,82 60,104 22,82 22,40" fill="none" stroke="#3b82f6" stroke-width="2.5"/>
+                <polyline points="22,40 60,62 98,40" fill="none" stroke="#f97316" stroke-width="2.5"/>
+                <line x1="60" y1="62" x2="60" y2="104" stroke="#f97316" stroke-width="2.5"/>
+              </svg>`,
+        tip: `Custom mesh "${file.name}" verified watertight. Auto-oriented on build plate for minimal support material.`
+      };
+
+      renderConfigurator();
+      runAiPrintCheck();
+    }
+
+    function selectCustomPreset(key) {
+      const preset = CUSTOM_PRESETS[key];
+      if (!preset) return;
+
+      state.config = {
+        ...state.config,
+        title: preset.title,
+        creator: preset.creator,
+        isCustom: true,
+        royalty: 0,
+        grams: preset.grams,
+        printTime: preset.printTime,
+        material: preset.recommendedMat,
+        svg: `<svg viewBox="0 0 120 120" class="w-28 h-28">
+                <rect x="28" y="32" width="64" height="56" rx="8" fill="none" stroke="#3b82f6" stroke-width="2.5"/>
+                <circle cx="60" cy="60" r="16" fill="none" stroke="#f97316" stroke-width="2.5"/>
+                <line x1="28" y1="60" x2="44" y2="60" stroke="#60a5fa" stroke-width="2"/>
+                <line x1="76" y1="60" x2="92" y2="60" stroke="#60a5fa" stroke-width="2"/>
+              </svg>`,
+        tip: preset.tip
+      };
+
+      renderConfigurator();
+      runAiPrintCheck();
+    }
+
+    function runAiPrintCheck() {
+      const btn = document.getElementById('run-ai-btn');
+      const statusPill = document.getElementById('ai-status-pill');
+
+      btn.disabled = true;
+      btn.innerHTML = `<span class="animate-spin inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full"></span> Analyzing Mesh...`;
+      statusPill.textContent = 'Scanning overhangs...';
+      statusPill.className = 'text-xs font-bold text-amber-300';
+
+      setTimeout(() => {
+        btn.disabled = false;
+        btn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg> AI Check Passed`;
+        statusPill.textContent = '✓ PASSED (Manifold OK)';
+        statusPill.className = 'text-xs font-bold text-emerald-400';
+        showToast('Gemini AI Pre-Flight Check: Mesh is 100% printable!', 'success');
+      }, 650);
+    }
+
+    function setMaterial(mat) {
+      state.config.material = mat;
+      renderConfigurator();
+    }
+
+    function setColor(name, hex) {
+      state.config.colorName = name;
+      state.config.colorHex = hex;
+      document.getElementById('selected-color-name').textContent = name;
+    }
+
+    function onConfigHostChange(hostId) {
+      state.selectedHostId = hostId;
+      renderConfigurator();
+    }
+
+    function setFulfillment(mode) {
+      state.config.fulfillment = mode;
+      renderConfigurator();
+    }
+
+    function calculatePricing() {
+      const host = HOSTS.find(h => h.id === state.selectedHostId) || HOSTS[0];
+      const matMultiplier = { PLA: 1.0, PETG: 1.15, ABS: 1.2, Resin: 1.45 }[state.config.material] || 1.0;
+      const printFee = Math.round(state.config.grams * host.ratePerGram * matMultiplier);
+      const deliveryFee = state.config.fulfillment === 'delivery' ? 45 : 0;
+      const royalty = state.config.royalty;
+      const total = royalty + printFee + deliveryFee;
+      return { host, printFee, deliveryFee, royalty, total };
+    }
+
+    function renderConfigurator() {
+      const { host, printFee, deliveryFee, royalty, total } = calculatePricing();
+
+      document.getElementById('active-model-badge').textContent = state.config.isCustom ? 'Custom .STL Upload' : 'Creator Marketplace';
+      document.getElementById('config-model-title').textContent = state.config.title;
+      document.getElementById('config-model-subtitle').textContent = `${state.config.creator} • Verified Manifold Mesh`;
+      document.getElementById('config-svg-preview').innerHTML = state.config.svg;
+      document.getElementById('ai-weight-val').textContent = `${state.config.grams} g`;
+      document.getElementById('ai-time-val').textContent = state.config.printTime;
+      document.getElementById('ai-tip-text').innerHTML = `💡 <strong>AI Tip:</strong> ${state.config.tip}`;
+
+      // Material buttons styling
+      document.querySelectorAll('.mat-btn').forEach(btn => {
+        const active = btn.dataset.mat === state.config.material;
+        btn.className = active
+          ? 'mat-btn py-2.5 px-3 rounded-xl border-2 border-blue-600 bg-blue-50 text-blue-700 font-bold text-xs transition-all'
+          : 'mat-btn py-2.5 px-3 rounded-xl border border-slate-200 hover:border-slate-300 text-slate-700 font-semibold text-xs transition-all';
+      });
+
+      // Populate Host Select
+      const hostSelect = document.getElementById('config-host-select');
+      hostSelect.innerHTML = HOSTS.map(h =>
+        `<option value="${h.id}" ${h.id === state.selectedHostId ? 'selected' : ''}>${h.name} (${h.distance} • ${h.printer.split(' ')[0]})</option>`
+      ).join('');
+
+      // Fulfillment buttons
+      const pickupBtn = document.getElementById('fulfill-pickup');
+      const deliveryBtn = document.getElementById('fulfill-delivery');
+      pickupBtn.className = state.config.fulfillment === 'pickup'
+        ? 'py-2.5 px-2 rounded-xl border-2 border-blue-600 bg-blue-50 text-blue-700 text-xs font-bold'
+        : 'py-2.5 px-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-semibold';
+      deliveryBtn.className = state.config.fulfillment === 'delivery'
+        ? 'py-2.5 px-2 rounded-xl border-2 border-blue-600 bg-blue-50 text-blue-700 text-xs font-bold'
+        : 'py-2.5 px-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-semibold';
+
+      // Cost Breakdown
+      document.getElementById('split-creator-name').textContent = state.config.isCustom ? 'Self-Uploaded' : state.config.creator;
+      document.getElementById('split-host-name').textContent = host.name;
+      document.getElementById('split-grams').textContent = `${state.config.grams}g ${state.config.material}`;
+      document.getElementById('price-royalty').textContent = `₹${royalty}`;
+      document.getElementById('price-print').textContent = `₹${printFee}`;
+      document.getElementById('price-delivery').textContent = `₹${deliveryFee}`;
+      document.getElementById('price-total').textContent = `₹${total}`;
+    }
+
+    function placeLocalOrder() {
+      const { host, printFee, royalty, total } = calculatePricing();
+      const newOrder = {
+        id: 'PM-' + Math.floor(1000 + Math.random() * 9000),
+        title: state.config.title,
+        creator: state.config.creator,
+        hostName: host.name,
+        hostDistance: host.distance,
+        material: state.config.material,
+        colorName: state.config.colorName,
+        total,
+        royalty,
+        printFee,
+        stageIndex: 0,
+        placedAt: 'Just now'
+      };
+
+      state.orders.unshift(newOrder);
+      document.getElementById('order-badge-count').textContent = state.orders.length;
+
+      switchTab('tracker');
+      showToast(`Order #${newOrder.id} routed to ${host.name} (${host.distance} away)!`, 'success');
+    }
+
+    // =====================================================================
+    // VIEW 4: LIVE ORDER TRACKER & STAGE SIMULATOR
+    // =====================================================================
+    function advanceOrderStage(orderId) {
+      const order = state.orders.find(o => o.id === orderId);
+      if (!order) return;
+
+      if (order.stageIndex < ORDER_STAGES.length - 1) {
+        order.stageIndex += 1;
+        renderOrdersTracker();
+        showToast(`Order #${order.id} updated: ${ORDER_STAGES[order.stageIndex].label}`, 'info');
+      } else {
+        order.stageIndex = 0;
+        renderOrdersTracker();
+        showToast(`Reset Order #${order.id} lifecycle for demo replay`, 'info');
+      }
+    }
+
+    function renderOrdersTracker() {
+      const container = document.getElementById('orders-tracker-list');
+
+      container.innerHTML = state.orders.map(order => {
+        const progressPercent = ((order.stageIndex + 1) / ORDER_STAGES.length) * 100;
+        const isComplete = order.stageIndex === ORDER_STAGES.length - 1;
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <!-- Order Header -->
+            <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-900 text-white">#${order.id}</span>
+                  <span class="text-xs font-semibold px-2.5 py-1 rounded-full ${isComplete ? 'bg-emerald-100 text-emerald-700' : 'bg-orange-100 text-orange-700'}">
+                    ${ORDER_STAGES[order.stageIndex].label}
+                  </span>
+                  <span class="text-xs text-slate-400">• ${order.placedAt}</span>
+                </div>
+                <h3 class="text-lg font-extrabold text-slate-900">${order.title}</h3>
+                <p class="text-xs text-slate-600">
+                  Host: <strong>${order.hostName}</strong> (${order.hostDistance}) • Spec: <strong>${order.material} (${order.colorName})</strong>
+                </p>
+              </div>
+
+              <!-- Split Payout Summary + Demo Stage Button -->
+              <div class="flex flex-col sm:items-end gap-2.5">
+                <div class="text-left sm:text-right">
+                  <span class="text-lg font-extrabold font-mono text-blue-600">₹${order.total}</span>
+                  <span class="block text-[11px] text-slate-500">Creator: ₹${order.royalty} • Host: ₹${order.printFee}</span>
+                </div>
+                <button onclick="advanceOrderStage('${order.id}')"
+                  class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm ${isComplete ? 'bg-slate-100 hover:bg-slate-200 text-slate-700' : 'bg-orange-500 hover:bg-orange-600 text-white'}">
+                  <span>${isComplete ? '↺ Replay Lifecycle' : 'Simulate Next Stage →'}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Progress Bar & 4 Milestones -->
+            <div class="p-5 sm:p-6 bg-slate-50/70 space-y-5">
+              <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                <div class="h-full bg-gradient-to-r from-blue-600 to-orange-500 transition-all duration-500 rounded-full" style="width: ${progressPercent}%"></div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                ${ORDER_STAGES.map((stage, idx) => {
+                  const done = idx <= order.stageIndex;
+                  const current = idx === order.stageIndex;
+                  return `
+                    <div class="p-3.5 rounded-xl border transition-all ${current ? 'bg-white border-blue-600 shadow-sm' : done ? 'bg-white border-emerald-200' : 'bg-slate-100/70 border-slate-200 opacity-60'}">
+                      <div class="flex items-center justify-between mb-1">
+                        <span class="text-[11px] font-mono font-bold ${current ? 'text-blue-600' : done ? 'text-emerald-600' : 'text-slate-400'}">STEP 0${idx + 1}</span>
+                        <span class="text-xs">${done ? '✅' : '⏳'}</span>
+                      </div>
+                      <div class="text-xs font-bold text-slate-900">${stage.label}</div>
+                      <div class="text-[11px] text-slate-500 mt-1 leading-snug">${stage.desc}</div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Initialize App on Load
+    window.addEventListener('DOMContentLoaded', () => {
+      renderMarketplace();
+      renderPrintersView();
+      renderConfigurator();
+      renderOrdersTracker();
+    });
+  </script>
+</body>
+</html>
