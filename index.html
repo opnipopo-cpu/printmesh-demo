@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PrintMesh — Hyper-Local 3D Printing & Creator Marketplace</title>
+  <style>
+    :root {
+      --bg: #070d19;
+      --surface: #0e172a;
+      --surface-2: #16223b;
+      --border: #243454;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --blue: #38bdf8;
+      --blue-dark: #0284c7;
+      --orange: #fb923c;
+      --green: #22c55e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.5; padding-bottom: 48px; }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(7, 13, 25, 0.9); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.25rem; }
+    .brand span.accent { color: var(--orange); }
+    .pill {
+      background: var(--surface-2); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 999px; font-size: 0.82rem; color: var(--blue);
+    }
+    nav { display: flex; flex-wrap: wrap; gap: 8px; }
+    nav button {
+      background: var(--surface); color: var(--muted); border: 1px solid var(--border);
+      padding: 8px 14px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 0.88rem;
+      transition: 0.15s;
+    }
+    nav button.active, nav button:hover {
+      background: var(--blue-dark); color: #fff; border-color: var(--blue);
+    }
+    .container { max-width: 1120px; margin: 24px auto; padding: 0 20px; }
+    .hero {
+      background: linear-gradient(135deg, #0f1e3a 0%, #14192b 100%);
+      border: 1px solid var(--border); border-radius: 18px; padding: 28px; margin-bottom: 24px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; align-items: center;
+    }
+    .hero h1 { font-size: 1.9rem; line-height: 1.2; margin-bottom: 10px; }
+    .hero p { color: var(--muted); font-size: 0.98rem; margin-bottom: 16px; }
+    .split-box {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px;
+    }
+    .split-row { display: flex; justify-content: space-between; margin: 8px 0; font-size: 0.92rem; }
+    .split-total { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 10px; font-weight: 700; color: var(--green); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+    }
+    .preview-box {
+      height: 130px; border-radius: 10px; background: var(--surface-2);
+      display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--blue);
+      border: 1px dashed #334a78;
+    }
+    .btn {
+      background: var(--orange); color: #09101d; border: none; border-radius: 10px;
+      padding: 10px 14px; font-weight: 700; cursor: pointer; width: 100%;
+    }
+    .btn.secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; background: rgba(34,197,94,0.15); color: var(--green); }
+    .maker-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .progress-wrap { background: var(--surface-2); height: 12px; border-radius: 999px; overflow: hidden; margin: 10px 0; }
+    .progress-fill { height: 100%; width: 68%; background: linear-gradient(90deg, var(--blue), var(--green)); transition: width 0.3s; }
+    select, input {
+      width: 100%; padding: 10px; border-radius: 10px; background: var(--surface-2);
+      color: var(--text); border: 1px solid var(--border); margin-top: 6px; margin-bottom: 12px;
+    }
+    .hidden { display: none; }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; background: var(--green); color: #052e16;
+      padding: 12px 16px; border-radius: 12px; font-weight: 700; z-index: 50; display: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">Print<span class="accent">Mesh</span> <span class="pill">Bhopal, MP • Local Micro-Factories</span></div>
+    <nav id="tabs">
+      <button class="active" data-tab="market">Marketplace</button>
+      <button data-tab="printers">Nearby Printers</button>
+      <button data-tab="upload">STL + AI Check</button>
+      <button data-tab="tracker">Live Tracker</button>
+      <button data-tab="model">3-Way Split</button>
+    </nav>
+  </header>
+
+  <div class="container">
+    <section class="hero">
+      <div>
+        <span class="badge">AI Printability • Same-Day Pickup</span>
+        <h1 style="margin-top:10px;">Print Custom 3D Designs From Neighbors Near You</h1>
+        <p>Buy creator-ready 3D models or upload your own STL file, run an instant AI print check, and get it printed locally without multi-day shipping delays.</p>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="btn" style="width:auto;" onclick="switchTab('market')">Explore Designs</button>
+          <button class="btn secondary" style="width:auto;" onclick="switchTab('upload')">Upload STL File</button>
+        </div>
+      </div>
+      <div class="split-box">
+        <div style="font-weight:700; margin-bottom:6px; color:var(--blue);">Sample Order Payout Breakdown</div>
+        <div class="split-row"><span>3D Designer Royalty</span><span>₹120</span></div>
+        <div class="split-row"><span>Local Printer Host (1.2 km)</span><span>₹250</span></div>
+        <div class="split-row"><span>Platform & AI Check</span><span>₹30</span></div>
+        <div class="split-row split-total"><span>Total Buyer Price</span><span>₹400</span></div>
+      </div>
+    </section>
+
+    <section id="tab-market" class="tab-panel">
+      <h2 style="margin-bottom:14px;">Public Creator Marketplace</h2>
+      <div class="grid" id="market-grid"></div>
+    </section>
+
+    <section id="tab-printers" class="tab-panel hidden">
+      <h2 style="margin-bottom:14px;">Nearby 3D Printer Hosts (Within 5 km)</h2>
+      <div class="grid" id="printer-grid"></div>
+    </section>
+
+    <section id="tab-upload" class="tab-panel hidden">
+      <h2 style="margin-bottom:14px;">Custom STL Upload & Gemini AI Pre-Flight Check</h2>
+      <div class="card">
+        <label>Model Name / Part Description
+          <input id="stl-name" type="text" value="Desk Cable Clip & Headphone Hook" />
+        </label>
+        <label>Filament Material
+          <select id="stl-mat">
+            <option value="PLA">PLA (Standard / Indoor — ₹4.5/g)</option>
+            <option value="PETG">PETG (Tough / Heat Resistant — ₹6/g)</option>
+            <option value="ABS">ABS (High Strength / Parts — ₹6.5/g)</option>
+          </select>
+        </label>
+        <button class="btn" onclick="runAiCheck()">Run AI Printability & Cost Estimate</button>
+        <div id="ai-result" style="margin-top:14px; color:var(--green); font-weight:600;">
+          Status: Ready — Est. 46g filament, ~2h 10m print time, Overhang risk: Low. Estimated local print cost: ₹207.
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-tracker" class="tab-panel hidden">
+      <h2 style="margin-bottom:14px;">Live Local Print Tracker</h2>
+      <div class="card">
+        <div class="maker-row">
+          <div>
+            <strong id="order-title">Order #PM-104 • Modular Desk Dock</strong>
+            <div style="color:var(--muted); font-size:0.9rem;">Host: Arjun M. (Bambu Lab P1S • 1.2 km away)</div>
+          </div>
+          <span class="badge" id="order-stage">Printing (68%)</span>
+        </div>
+        <div class="progress-wrap"><div class="progress-fill" id="order-bar"></div></div>
+        <div style="display:flex; justify-content:space-between; font-size:0.88rem; color:var(--muted);">
+          <span>Nozzle: 215°C • Bed: 60°C</span>
+          <span>ETA Pickup: Today, 6:30 PM</span>
+        </div>
+        <button class="btn" style="margin-top:10px;" onclick="advanceOrder()">Simulate Next Print Milestone</button>
+      </div>
+    </section>
+
+    <section id="tab-model" class="tab-panel hidden">
+      <h2 style="margin-bottom:14px;">Why PrintMesh Beats Traditional Print Bureaus</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Traditional Bureaus</h3>
+          <p style="color:var(--muted);">7–14 days shipping, high courier fees, minimum order hurdles, and idle 3D printers sitting unused in local homes.</p>
+        </div>
+        <div class="card">
+          <h3>PrintMesh Local Network</h3>
+          <p style="color:var(--muted);">Same-day local pickup, automatic 3-way payouts for designers and printer owners, and AI print checks before slicing.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast">Order added to Live Tracker!</div>
+
+  <script>
+    const designs = [
+      { title: "Modular Desk Dock", creator: "by @Rohan3D", price: "₹120 design + ₹250 print", mat: "PLA" },
+      { title: "Ergonomic Headphone Hook", creator: "by @AnanyaCAD", price: "₹90 design + ₹180 print", mat: "PETG" },
+      { title: "Custom Keycap Set (4x)", creator: "by @KushMakers", price: "₹150 design + ₹140 print", mat: "PLA" },
+      { title: "Router Wall Mount Bracket", creator: "by @MeshLab", price: "₹80 design + ₹210 print", mat: "ABS" }
+    ];
+    const printers = [
+      { name: "Arjun M. — Bambu Lab P1S", dist: "1.2 km away", rating: "4.9 ★", mats: "PLA, PETG, ABS" },
+      { name: "Sneha R. — Creality K1C", dist: "2.4 km away", rating: "4.8 ★", mats: "PLA, PETG" },
+      { name: "Devansh K. — Prusa MK4", dist: "3.1 km away", rating: "5.0 ★", mats: "PLA, PETG, Flex" }
+    ];
+
+    const mGrid = document.getElementById("market-grid");
+    designs.forEach(d => {
+      const el = document.createElement("div");
+      el.className = "card";
+      el.innerHTML = `
+        <div class="preview-box">${d.title} (${d.mat})</div>
+        <div>
+          <h3>${d.title}</h3>
+          <div style="color:var(--muted); font-size:0.88rem;">${d.creator} • ${d.price}</div>
+        </div>
+        <button class="btn" onclick="orderDesign('${d.title}')">Order Local Print</button>
+      `;
+      mGrid.appendChild(el);
+    });
+
+    const pGrid = document.getElementById("printer-grid");
+    printers.forEach(p => {
+      const el = document.createElement("div");
+      el.className = "card";
+      el.innerHTML = `
+        <div class="maker-row"><strong>${p.name}</strong><span class="badge">${p.rating}</span></div>
+        <div style="color:var(--muted); font-size:0.9rem;">${p.dist} • Materials: ${p.mats}</div>
+        <button class="btn secondary" onclick="showToast('Selected ${p.name}')">Select Printer Host</button>
+      `;
+      pGrid.appendChild(el);
+    });
+
+    function switchTab(tab) {
+      document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("hidden", p.id !== "tab-" + tab));
+    }
+    document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+
+    function runAiCheck() {
+      const name = document.getElementById("stl-name").value || "Custom Part";
+      const mat = document.getElementById("stl-mat").value;
+      const rate = mat === "PLA" ? 4.5 : mat === "PETG" ? 6 : 6.5;
+      const grams = 45;
+      const cost = Math.round(grams * rate);
+      document.getElementById("ai-result").textContent =
+        `AI Check Passed for "${name}" (${mat}): Manifold mesh verified, ~${grams}g filament, ~2h 15m print time. Est. local print fee: ₹${cost}.`;
+    }
+
+    let stageIdx = 1;
+    const stages = [
+      { label: "File Sent (15%)", width: "15%" },
+      { label: "Printing (68%)", width: "68%" },
+      { label: "Quality Check (90%)", width: "90%" },
+      { label: "Ready for Pickup (100%)", width: "100%" }
+    ];
+    function advanceOrder() {
+      stageIdx = (stageIdx + 1) % stages.length;
+      document.getElementById("order-stage").textContent = stages[stageIdx].label;
+      document.getElementById("order-bar").style.width = stages[stageIdx].width;
+    }
+
+    function orderDesign(title) {
+      document.getElementById("order-title").textContent = `Order #PM-105 • ${title}`;
+      stageIdx = 0;
+      advanceOrder();
+      showToast(`Ordered "${title}" for local printing!`);
+      switchTab("tracker");
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      setTimeout(() => { t.style.display = "none"; }, 2600);
+    }
+  </script>
+</body>
+</html>
